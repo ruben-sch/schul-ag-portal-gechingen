@@ -58,3 +58,14 @@ class TeilnehmerWartelisteTest(TestCase):
         self.assertEqual(ag.accepted_list, [drin])
         self.assertEqual(ag.waiting_list, [abgelehnt, offen])
         self.assertEqual(ag.total_count, 3)
+
+    def test_export_zeigt_warteliste_in_nachrueckreihenfolge_ohne_offene(self):
+        R = Anmeldung.Status.REJECTED
+        self._anmelden("Spaet", 1, R, minuten=5)
+        self._anmelden("Frueh", 1, R, minuten=1)
+        self._anmelden("Offen", 1, Anmeldung.Status.PENDING)
+        admin = User.objects.create(username='admin', is_staff=True)
+        self.client.force_login(admin)
+        html = self.client.get('/stats/export/').content.decode()
+        self.assertNotIn("Offen", html)
+        self.assertLess(html.index("Frueh"), html.index("Spaet"))
