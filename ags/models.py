@@ -93,6 +93,17 @@ class SchuelerProfile(models.Model):
     def __str__(self):
         return f"{self.name} (Klasse {self.klassenstufe})"
 
+class AnmeldungQuerySet(models.QuerySet):
+    """Die eine Definition von Teilnehmern und Warteliste, wie Portal und Leiter-Mails sie zeigen."""
+
+    def teilnehmer(self):
+        return self.filter(status=Anmeldung.Status.ACCEPTED).order_by('schueler__name')
+
+    def warteliste(self):
+        # Reihenfolge = Nachrückreihenfolge: wer die AG höher priorisiert hat, dann wer sich früher angemeldet hat.
+        return self.filter(status=Anmeldung.Status.REJECTED).order_by('prio', 'erstellt_am')
+
+
 class Anmeldung(models.Model):
     class Status(models.TextChoices):
         PENDING = 'PENDING', 'Wartend'
@@ -104,6 +115,8 @@ class Anmeldung(models.Model):
     prio = models.PositiveSmallIntegerField(default=1)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
     erstellt_am = models.DateTimeField(auto_now_add=True)
+
+    objects = AnmeldungQuerySet.as_manager()
 
     def clean(self):
         from django.core.exceptions import ValidationError

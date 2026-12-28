@@ -216,7 +216,7 @@ def send_single_acceptance_email(schueler, ag_list=None, connection=None):
     allocation changed: it is then stale and not marked as sent.
     """
     if ag_list is None:
-        accepted_anmeldungen = Anmeldung.objects.filter(schueler=schueler, status=Anmeldung.Status.ACCEPTED).select_related('ag')
+        accepted_anmeldungen = schueler.anmeldungen.teilnehmer().select_related('ag')
         ag_list = [anm.ag for anm in accepted_anmeldungen]
 
     subject = "Zusagen für deine AG-Anmeldungen"
@@ -256,8 +256,7 @@ def send_single_acceptance_email(schueler, ag_list=None, connection=None):
         return False
 
 def _zugesagte_ag_ids(schueler):
-    return sorted(Anmeldung.objects.filter(schueler=schueler, status=Anmeldung.Status.ACCEPTED)
-                  .values_list('ag_id', flat=True))
+    return sorted(schueler.anmeldungen.teilnehmer().values_list('ag_id', flat=True))
 
 
 def send_single_leader_email(ag, connection=None):
@@ -266,14 +265,8 @@ def send_single_leader_email(ag, connection=None):
     Returns True if sent successfully, False on error and None if the AG has no registrations.
     """
     # Get participants (ACCEPTED)
-    participants = Anmeldung.objects.filter(
-        ag=ag, status=Anmeldung.Status.ACCEPTED
-    ).select_related('schueler__user').order_by('schueler__name')
-    
-    # Get waitlist (REJECTED/Warteliste)
-    waitlist = Anmeldung.objects.filter(
-        ag=ag, status=Anmeldung.Status.REJECTED
-    ).select_related('schueler__user').order_by('prio', 'erstellt_am')
+    participants = ag.anmeldungen.teilnehmer().select_related('schueler__user')
+    waitlist = ag.anmeldungen.warteliste().select_related('schueler__user')
 
     if not participants.exists() and not waitlist.exists():
         return None
@@ -381,12 +374,8 @@ def send_single_leader_preview_email(ag, connection=None, phase=None):
         return None
 
     stand = _listen_stand(ag)
-    participants = Anmeldung.objects.filter(
-        ag=ag, status=Anmeldung.Status.ACCEPTED
-    ).select_related('schueler__user').order_by('schueler__name')
-    waitlist = Anmeldung.objects.filter(
-        ag=ag, status=Anmeldung.Status.REJECTED
-    ).select_related('schueler__user').order_by('prio', 'erstellt_am')
+    participants = ag.anmeldungen.teilnehmer().select_related('schueler__user')
+    waitlist = ag.anmeldungen.warteliste().select_related('schueler__user')
 
     context = {'ag': ag, 'participants': participants, 'waitlist': waitlist, 'vorlaeufig': True}
     html_message = render_to_string('ags/emails/leader_list.html', context)
