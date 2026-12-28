@@ -8,7 +8,7 @@ from datetime import date, timedelta
 logger = logging.getLogger(__name__)
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
-from reportlab.lib.utils import ImageReader
+from reportlab.lib.utils import ImageReader, simpleSplit
 from django.core.mail import EmailMultiAlternatives, get_connection
 from django.template.loader import render_to_string
 from django.utils.html import strip_tags
@@ -174,12 +174,33 @@ def generate_abrechnungsvordruck(ag):
     c.save()
     return output.getvalue()
 
+
+def ag_details_zeilen(ag: AG) -> list[str]:
+    """Kopfzeilen der Listen-PDFs: Termine, Ort und Kosten der AG."""
+    kosten = f"{ag.kosten} €" if ag.kosten else "kostenlos"
+    return [
+        f"Termine: {ag.get_termine_display()}",
+        f"Ort: {ag.ort or 'nicht angegeben'}",
+        f"Kosten: {kosten}",
+    ]
+
+
+def draw_ag_details(c, ag: AG, y: float) -> float:
+    """Schreibt Termine, Ort und Kosten unter den Kopf (lange Terminlisten umbrechen) und gibt das nächste y zurück."""
+    c.setFont("Helvetica", 10)
+    for zeile in ag_details_zeilen(ag):
+        for teil in simpleSplit(zeile, "Helvetica", 10, 480):
+            c.drawString(50, y, teil)
+            y -= 14
+    return y
+
+
 def generate_student_list_pdf(ag, students, title):
     output = io.BytesIO()
     c = canvas.Canvas(output, pagesize=A4)
     draw_header(c, title, ag.name)
     
-    y = 670
+    y = draw_ag_details(c, ag, 697) - 20
     c.setFont("Helvetica-Bold", 12)
     c.drawString(50, y, "Prio")
     c.drawString(100, y, "Name")

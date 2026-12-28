@@ -535,3 +535,42 @@ class ZuruecksetzenWaehrendVersandTest(TestCase):
             self.assertTrue(emails.send_single_acceptance_email(schueler))
         # Ohne Sperre könnte ein Zurücksetzen zwischen Prüfung und Speichern committen (Postgres READ COMMITTED).
         self.assertEqual(schritte, ['sperren', 'pruefen'])
+
+
+class ListenPdfTest(TestCase):
+    def setUp(self):
+        self.ag = AG.objects.create(
+            name="Koch AG", kapazitaet=5, kosten=8, klassenstufe_min=1, klassenstufe_max=4,
+            ort="Schulküche", termine=[{'datum': '2027-02-03', 'start': '14:00', 'ende': '15:30'}],
+            verantwortlicher_email='leiter@test.de', verantwortlicher_name='Frau Koch',
+        )
+
+    def test_details_zeilen_nennen_termin_ort_und_kosten(self):
+        from ags.emails import ag_details_zeilen
+        self.assertEqual(ag_details_zeilen(self.ag), [
+            "Termine: 03.02.2027 (14:00-15:30)",
+            "Ort: Schulküche",
+            "Kosten: 8 €",
+        ])
+
+    def test_details_zeilen_ohne_ort_und_kosten(self):
+        from ags.emails import ag_details_zeilen
+        self.ag.kosten = 0
+        self.ag.ort = ""
+        zeilen = ag_details_zeilen(self.ag)
+        self.assertEqual(zeilen[1:], ["Ort: nicht angegeben", "Kosten: kostenlos"])
+
+    def test_teilnehmerliste_pdf_enthaelt_details(self):
+        from ags.emails import generate_student_list_pdf
+        from reportlab import rl_config
+        u = User.objects.create(username="k@test.de", email="k@test.de")
+        p = SchuelerProfile.objects.create(user=u, name="Kind", klassenstufe=2)
+        Anmeldung.objects.create(schueler=p, ag=self.ag, prio=1, status='ACCEPTED')
+        alt = rl_config.pageCompression
+        rl_config.pageCompression = 0
+        try:
+            pdf = generate_student_list_pdf(self.ag, Anmeldung.objects.filter(ag=self.ag), "Teilnehmerliste")
+        finally:
+            rl_config.pageCompression = alt
+        self.assertIn(b"Termine: 03.02.2027", pdf)
+        self.assertIn(b"Kosten: 8", pdf)

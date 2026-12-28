@@ -43,7 +43,7 @@ Der Tab ist in vier Phasen gegliedert, die du von oben nach unten abarbeitest.
 
 ## Phase 4: E-Mail-Versand
 
-1. **Mail an AG-Leiter:** Finale Teilnehmer- und Warteliste mit Abrechnungsvordruck und Listen als PDF.
+1. **Mail an AG-Leiter:** Finale Teilnehmer- und Warteliste mit Abrechnungsvordruck und Listen als PDF; die Listen nennen oben Termine, Ort und Kosten der AG.
 2. **Mail an Teilnehmer:** Zusage mit allen zugeteilten AGs an die Eltern.
    Eltern, deren Kind **keinen Platz** bekommen hat (nur Warteliste), bekommen **keine Mail**. Das muss die Schule
    bei Bedarf selbst mitteilen.
