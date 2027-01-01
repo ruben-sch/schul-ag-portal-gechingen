@@ -48,21 +48,17 @@
                         </td>
                         <td class="py-2 text-center">{{ ag.kapazitaet }}</td>
                         <td class="py-2 small">
-                            {% for anm in ag.anmeldungen.all %}
-                            {% if anm.status == 'ACCEPTED' %}
+                            {% for anm in ag.accepted_list %}
                             {{ anm.schueler.name }}
                             <span class="badge bg-secondary rounded-pill fw-normal">P{{ anm.prio }}</span></br>
-                            {% endif %}
                             {% empty %}
                             <span class="fst-italic text-secondary">-</span>
                             {% endfor %}
                         </td>
                         <td class="py-2 small">
-                            {% for anm in ag.anmeldungen.all %}
-                            {% if anm.status != 'ACCEPTED' %}
+                            {% for anm in ag.waiting_list %}
                             {{ anm.schueler.name }}
                             <span class="badge bg-secondary rounded-pill fw-normal">P{{ anm.prio }}</span></br>
-                            {% endif %}
                             {% endfor %}
                         </td>
                     </tr>

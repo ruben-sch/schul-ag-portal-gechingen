@@ -1,7 +1,7 @@
 import logging
 
 from django.contrib.auth.models import User
-from django.db.models import Count, Sum, Min, Max, Q
+from django.db.models import Count, Sum, Min, Max, Prefetch, Q
 from . import halbjahr
 from .models import AG, SchuelerProfile, Anmeldung, AppConfig, max_ag_wahlen
 
@@ -72,30 +72,31 @@ def get_student_dashboard_data(user):
 
 def get_managed_ags_data(user):
     """Returns AGs managed by a user with prepared display data."""
-    managed_ags = AG.objects.filter(verantwortlicher_email__iexact=user.email).prefetch_related(
-        'anmeldungen__schueler'
-    )
-    
+    # Vor der Auslosung sind noch alle Anmeldungen offen; Leiter sehen sie dann mit auf der Warteliste ("Wartend").
+    schueler = Anmeldung.objects.select_related('schueler__user')
+    offen = schueler.filter(status=Anmeldung.Status.PENDING).order_by('prio', 'erstellt_am')
+    managed_ags = AG.objects.filter(verantwortlicher_email__iexact=user.email).annotate(
+        total_count=Count('anmeldungen')
+    ).prefetch_related(*_listen_prefetch(), Prefetch('anmeldungen', queryset=offen, to_attr='offen_list'))
+
     for ag in managed_ags:
-        ag.accepted_list = []
-        ag.waiting_list = []
-        anm_all = list(ag.anmeldungen.all())
-        ag.total_count = len(anm_all)
-        
-        for reg in anm_all:
-            if reg.status == Anmeldung.Status.ACCEPTED:
-                ag.accepted_list.append(reg)
-            else:
-                ag.waiting_list.append(reg)
-    
+        ag.waiting_list = ag.waiting_list + ag.offen_list
+
     return managed_ags
+
+def _listen_prefetch():
+    """Lädt Teilnehmer und Warteliste aller AGs in zwei Abfragen nach ag.accepted_list / ag.waiting_list."""
+    schueler = Anmeldung.objects.select_related('schueler__user')
+    return (Prefetch('anmeldungen', queryset=schueler.teilnehmer(), to_attr='accepted_list'),
+            Prefetch('anmeldungen', queryset=schueler.warteliste(), to_attr='waiting_list'))
+
 
 def get_portal_stats():
     """Returns global portal statistics."""
     total_schueler = SchuelerProfile.objects.count()
     total_anmeldungen = Anmeldung.objects.count()
     total_slots = AG.objects.filter(status=AG.Status.APPROVED).aggregate(Sum('kapazitaet'))['kapazitaet__sum'] or 0
-    total_accepted = Anmeldung.objects.filter(status=Anmeldung.Status.ACCEPTED).count()
+    total_accepted = Anmeldung.objects.teilnehmer().count()
     
     profile_stats = SchuelerProfile.objects.annotate(
         accepted_count=Count('anmeldungen', filter=Q(anmeldungen__status=Anmeldung.Status.ACCEPTED))
@@ -108,17 +109,13 @@ def get_portal_stats():
     ag_stats = AG.objects.filter(status=AG.Status.APPROVED).annotate(
         reg_count=Count('anmeldungen'),
         acc_count=Count('anmeldungen', filter=Q(anmeldungen__status=Anmeldung.Status.ACCEPTED))
-    ).prefetch_related('anmeldungen__schueler')
-    
+    ).prefetch_related(*_listen_prefetch())
+
     for ag in ag_stats:
         ag.reg_percent = int(ag.reg_count * 100 / ag.kapazitaet) if ag.kapazitaet > 0 else 0
         ag.acc_percent = int(ag.acc_count * 100 / ag.kapazitaet) if ag.kapazitaet > 0 else 0
         ag.reg_percent_clamped = min(ag.reg_percent, 100)
         
-        anm_list = list(ag.anmeldungen.all())
-        ag.accepted_list = [a for a in anm_list if a.status == Anmeldung.Status.ACCEPTED]
-        ag.waiting_list = [a for a in anm_list if a.status != Anmeldung.Status.ACCEPTED]
-        ag.waiting_list.sort(key=lambda x: x.prio)
         
     return {
         'total_schueler': total_schueler,
@@ -210,7 +207,7 @@ def ensure_leader_user(ag):
 def ag_bearbeiten_warnungen(ag):
     """Hinweise, wenn eine geänderte AG nicht mehr zu den vorhandenen Anmeldungen passt."""
     warnungen = []
-    zugelassen = ag.anmeldungen.filter(status=Anmeldung.Status.ACCEPTED).count()
+    zugelassen = ag.anmeldungen.teilnehmer().count()
     if zugelassen > ag.kapazitaet:
         warnungen.append(
             f"Es sind bereits {zugelassen} Kinder zugelassen, die Kapazität beträgt jetzt aber nur {ag.kapazitaet}."
