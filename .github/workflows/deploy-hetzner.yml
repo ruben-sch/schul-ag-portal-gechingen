@@ -68,6 +68,13 @@ jobs:
 
   deploy:
     needs: build-and-push
+    # Ein Release-Merge startet zwei Deploys (Push auf main + Release), die sonst parallel `compose up`
+    # auf derselben Datei ausführen und sich gegenseitig Container wegnehmen. Die Gruppe serialisiert sie.
+    # Nur der Deploy-Job ist in der Gruppe, nicht der Build: Verdrängt GitHub einen wartenden Lauf durch
+    # einen neueren, sind dessen Images schon gepusht, und der neuere Lauf zieht sie per `pull` mit.
+    concurrency:
+      group: hetzner-deploy
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: read
