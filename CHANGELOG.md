@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/ruben-sch/schul-ag-portal-gechingen/compare/v0.10.0...v0.10.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **stats:** Warteliste wie in der Leiter-Mail, AnmeldungQuerySet für Teilnehmer/Warteliste ([#159](https://github.com/ruben-sch/schul-ag-portal-gechingen/issues/159)) ([bb234bd](https://github.com/ruben-sch/schul-ag-portal-gechingen/commit/bb234bdbb52fe76120732cb05af8a6f436640853))
+
 ## [0.10.0](https://github.com/ruben-sch/schul-ag-portal-gechingen/compare/v0.9.0...v0.10.0) (2026-12-28)
 
 
